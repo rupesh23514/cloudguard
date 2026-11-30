@@ -1,0 +1,20 @@
+# Copy to cloudguard.yaml (picked up automatically) or pass --config PATH.
+# Precedence, highest first: CLI flags, CLOUDGUARD_* env vars, this file, defaults.
+
+# profile: dev
+regions: [ap-south-1, us-east-1]
+
+# Lowest severity shown in reports: critical | high | medium | low | info
+min_severity: medium
+
+# Exit with code 1 when a failed finding is at or above this severity.
+fail_on: high
+
+rules:
+  disabled: [CG-COST-001]
+
+# Accepted risks. Every exclusion needs a reason. rule and resource accept globs.
+exclude:
+  - rule: CG-S3-001
+    resource: my-public-website-bucket
+    reason: Static website, public by design

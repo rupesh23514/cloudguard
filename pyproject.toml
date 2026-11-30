@@ -1,0 +1,40 @@
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloudguard"
+version = "0.1.0"
+description = "A read-only AWS security misconfiguration scanner"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3",
+    "typer",
+    "pyyaml",
+    "rich",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "moto[iam,s3,ec2,rds,cloudtrail]>=5",
+    "ruff",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[project.scripts]
+cloudguard = "cloudguard.cli:main"
