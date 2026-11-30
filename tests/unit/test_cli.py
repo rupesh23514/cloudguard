@@ -1,6 +1,3 @@
-
-from types import SimpleNamespace
-
 import pytest
 from typer.testing import CliRunner
 
@@ -15,7 +12,7 @@ def test_scan_html_output(monkeypatch):
     from cloudguard.models import ScanResult
 
     class FakeOrchestrator:
-        def __init__(self, session, collectors, rules):
+        def __init__(self, session, collectors, rules, **kwargs):
             pass
 
         def run_scan(self, regions=None):
@@ -43,7 +40,7 @@ def test_scan_html_output_file(monkeypatch, tmp_path):
     output_file = tmp_path / "report.html"
 
     class FakeOrchestrator:
-        def __init__(self, session, collectors, rules):
+        def __init__(self, session, collectors, rules, **kwargs):
             pass
 
         def run_scan(self, regions=None):
@@ -81,7 +78,7 @@ def test_scan_json_output(monkeypatch):
         return object()
 
     class FakeOrchestrator:
-        def __init__(self, session, collectors, rules):
+        def __init__(self, session, collectors, rules, **kwargs):
             pass
 
         def run_scan(self, regions=None):
@@ -114,7 +111,7 @@ def test_scan_json_output_file(monkeypatch, tmp_path):
     output_file = tmp_path / "report.json"
 
     class FakeOrchestrator:
-        def __init__(self, session, collectors, rules):
+        def __init__(self, session, collectors, rules, **kwargs):
             pass
 
         def run_scan(self, regions=None):
@@ -138,6 +135,7 @@ def test_scan_json_output_file(monkeypatch, tmp_path):
     report = json.loads(output_file.read_text(encoding="utf-8"))
     assert report["account_id"] == "123456789012"
 
+
 def test_root_help():
     result = runner.invoke(cli.app, ["--help"])
 
@@ -150,7 +148,7 @@ def test_version():
     result = runner.invoke(cli.app, ["version"])
 
     assert result.exit_code == 0
-    assert "0.1.0" in result.output
+    assert cli.__version__ in result.output
 
 
 def test_list_rules():
@@ -184,7 +182,7 @@ def test_scan_parses_profile_and_multiple_regions(monkeypatch):
 
     # Return a simple fake scan result.
     class FakeOrchestrator:
-        def __init__(self, session, collectors, rules):
+        def __init__(self, session, collectors, rules, **kwargs):
             captured["session"] = session
             captured["collectors"] = collectors
             captured["rules"] = rules
@@ -192,13 +190,14 @@ def test_scan_parses_profile_and_multiple_regions(monkeypatch):
         def run_scan(self, regions=None):
             captured["regions"] = regions
 
-            return SimpleNamespace(
+            from datetime import UTC, datetime
+
+            from cloudguard.models import ScanResult
+
+            return ScanResult(
                 account_id="123456789012",
-                total_findings=0,
-                passed_findings=0,
-                failed_findings=0,
-                findings=[],
-                errors=[],
+                started_at=datetime.now(UTC),
+                finished_at=datetime.now(UTC),
             )
 
     monkeypatch.setattr(cli.boto3, "Session", fake_session)
@@ -222,7 +221,6 @@ def test_scan_parses_profile_and_multiple_regions(monkeypatch):
     assert captured["regions"] == ["us-east-1", "ap-south-1"]
 
 
-
 def run_scan_with_findings(monkeypatch, findings, args=None, errors=None):
     """Run the CLI with simulated findings and no real AWS connection."""
     from datetime import UTC, datetime
@@ -230,7 +228,7 @@ def run_scan_with_findings(monkeypatch, findings, args=None, errors=None):
     from cloudguard.models import ScanResult
 
     class FakeOrchestrator:
-        def __init__(self, session, collectors, rules):
+        def __init__(self, session, collectors, rules, **kwargs):
             pass
 
         def run_scan(self, regions=None):
@@ -334,6 +332,8 @@ def test_severity_filter_does_not_bypass_fail_on(monkeypatch):
 
     assert result.exit_code == 1, result.output
     assert "Security gate FAILED" in result.output
+
+
 def test_scan_incomplete_returns_exit_code_3(monkeypatch):
     result = run_scan_with_findings(
         monkeypatch,

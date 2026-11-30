@@ -25,8 +25,7 @@ def _has_all_management_events(selectors: dict[str, Any]) -> bool:
 
     for selector in selectors.get("AdvancedEventSelectors") or []:
         fields = {
-            item.get("Field"): item
-            for item in selector.get("FieldSelectors", [])
+            item.get("Field"): item for item in selector.get("FieldSelectors", [])
         }
         category = fields.get("eventCategory", {})
         if "Management" not in category.get("Equals", []):
@@ -59,9 +58,9 @@ class CloudTrailCollector(Collector):
         result = CollectionResult()
 
         try:
-            trails = cloudtrail.describe_trails(
-                includeShadowTrails=True
-            ).get("trailList", [])
+            trails = cloudtrail.describe_trails(includeShadowTrails=True).get(
+                "trailList", []
+            )
         except ClientError as error:
             result.errors.append(
                 client_error_to_collection_error(

@@ -1,4 +1,3 @@
-
 import pytest
 
 from cloudguard.models import Severity, Status
@@ -71,4 +70,3 @@ def test_empty_resources():
     findings = rule.evaluate([], "us-east-1")
 
     assert findings == []
-

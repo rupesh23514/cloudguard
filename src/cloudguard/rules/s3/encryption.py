@@ -1,4 +1,3 @@
-
 from typing import Any, ClassVar
 
 from cloudguard.models import Finding, Severity, Status
@@ -21,9 +20,7 @@ class S3EncryptionRule(Rule):
         "Enable default server-side encryption for the S3 bucket."
     )
 
-    compliance: ClassVar[list[str]] = [
-        "CIS AWS Foundations Benchmark 2.1.1"
-    ]
+    compliance: ClassVar[list[str]] = ["CIS AWS Foundations Benchmark 2.1.1"]
 
     def evaluate(
         self,
@@ -40,30 +37,21 @@ class S3EncryptionRule(Rule):
             if encryption_enabled is None:
                 status = Status.ERROR
                 description = (
-                    f"Unable to determine encryption status for bucket "
-                    f"{bucket_name}."
+                    f"Unable to determine encryption status for bucket {bucket_name}."
                 )
-                remediation = (
-                    "Verify AWS permissions and retry the encryption check."
-                )
+                remediation = "Verify AWS permissions and retry the encryption check."
 
             elif not isinstance(encryption_enabled, bool):
-                raise TypeError(
-                    f"Invalid encryption status for bucket: {bucket_name}"
-                )
+                raise TypeError(f"Invalid encryption status for bucket: {bucket_name}")
 
             elif encryption_enabled:
                 status = Status.PASS
-                description = (
-                    f"Bucket {bucket_name} has default encryption enabled."
-                )
+                description = f"Bucket {bucket_name} has default encryption enabled."
                 remediation = "No action required."
 
             else:
                 status = Status.FAIL
-                description = (
-                    f"Bucket {bucket_name} does not have default encryption."
-                )
+                description = f"Bucket {bucket_name} does not have default encryption."
                 remediation = self.remediation
 
             finding = Finding(

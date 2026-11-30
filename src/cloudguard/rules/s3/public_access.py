@@ -1,4 +1,3 @@
-
 from typing import Any, ClassVar
 
 from cloudguard.models import Finding, Severity, Status
@@ -21,7 +20,7 @@ class S3PublicAccessRule(Rule):
         "Enable all four S3 Block Public Access settings for the bucket."
     )
 
-    compliance: ClassVar[list[str]] = []
+    compliance: ClassVar[list[str]] = ["CIS AWS Foundations Benchmark 2.1.4"]
 
     REQUIRED_SETTINGS: ClassVar[list[str]] = [
         "BlockPublicAcls",
@@ -54,8 +53,7 @@ class S3PublicAccessRule(Rule):
 
             elif not isinstance(configuration, dict):
                 raise TypeError(
-                    f"Invalid public access configuration for bucket: "
-                    f"{bucket_name}"
+                    f"Invalid public access configuration for bucket: {bucket_name}"
                 )
 
             else:

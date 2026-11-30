@@ -1,4 +1,3 @@
-
 import pytest
 
 from cloudguard.models import Severity, Status
@@ -184,11 +183,7 @@ def test_both_sensitive_ports_produce_one_finding(rule):
     )
 
     findings = rule.evaluate(
-        [
-            make_security_group(
-                permissions=[ssh_permission, rdp_permission]
-            )
-        ],
+        [make_security_group(permissions=[ssh_permission, rdp_permission])],
         "us-east-1",
     )
 

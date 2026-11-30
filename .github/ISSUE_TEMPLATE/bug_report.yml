@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste credentials, account IDs you consider sensitive, or full reports.**
+        For security vulnerabilities in CloudGuard itself, follow SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: CloudGuard version
+      description: Output of `cloudguard version`
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, or Docker image tag
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Include the error message or a redacted excerpt of the output (`--verbose` helps).
+    validations:
+      required: true

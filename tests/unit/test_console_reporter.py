@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 
 from cloudguard.models import Finding, ScanResult, Severity, Status

@@ -1,4 +1,3 @@
-
 import boto3
 from botocore.exceptions import ClientError
 from moto import mock_aws
@@ -74,8 +73,6 @@ def test_collector_continues_after_access_denied(monkeypatch):
     assert "AccessDenied" in result.errors[0].message
 
 
-
-
 @mock_aws
 def test_collect_buckets_with_and_without_encryption():
     # Create a simulated AWS session.
@@ -96,11 +93,7 @@ def test_collect_buckets_with_and_without_encryption():
         Bucket="encrypted-test-bucket",
         ServerSideEncryptionConfiguration={
             "Rules": [
-                {
-                    "ApplyServerSideEncryptionByDefault": {
-                        "SSEAlgorithm": "AES256"
-                    }
-                }
+                {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}
             ]
         },
     )
@@ -111,9 +104,9 @@ def test_collect_buckets_with_and_without_encryption():
 
     # Convert the list into a dictionary for easier assertions.
     results = {
-    resource["bucket_name"]: resource["encryption_enabled"]
-    for resource in result.resources
-}
+        resource["bucket_name"]: resource["encryption_enabled"]
+        for resource in result.resources
+    }
 
     assert results["encrypted-test-bucket"] is True
     assert results["unencrypted-test-bucket"] is False

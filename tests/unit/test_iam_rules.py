@@ -51,7 +51,10 @@ def test_mfa_rule_statuses(password, mfa, expected):
 
 
 def test_mfa_rule_ignores_other_resource_types():
-    resources = [{"resource_type": "root_account"}, {"resource_type": "password_policy"}]
+    resources = [
+        {"resource_type": "root_account"},
+        {"resource_type": "password_policy"},
+    ]
 
     assert IAMConsoleUserMFARule().evaluate(resources, "global") == []
 

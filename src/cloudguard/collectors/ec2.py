@@ -1,4 +1,3 @@
-
 from typing import Any
 
 from botocore.exceptions import ClientError
@@ -82,9 +81,7 @@ class EC2Collector(Collector):
                             "group_id": group.get("GroupId"),
                             "group_name": group.get("GroupName"),
                             "vpc_id": group.get("VpcId"),
-                            "ip_permissions": group.get(
-                                "IpPermissions", []
-                            ),
+                            "ip_permissions": group.get("IpPermissions", []),
                         }
                     )
 
@@ -121,9 +118,7 @@ class EC2Collector(Collector):
                             "volume_id": volume.get("VolumeId"),
                             "encrypted": volume.get("Encrypted"),
                             "state": volume.get("State"),
-                            "availability_zone": volume.get(
-                                "AvailabilityZone"
-                            ),
+                            "availability_zone": volume.get("AvailabilityZone"),
                             "attached_instance_ids": [
                                 attachment.get("InstanceId")
                                 for attachment in attachments
@@ -144,4 +139,3 @@ class EC2Collector(Collector):
                     message=f"{code}: {message}",
                 )
             )
-

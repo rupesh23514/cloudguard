@@ -17,8 +17,7 @@ class IAMAccessKeyRotationRule(Rule):
     service: ClassVar[str] = "iam"
 
     description: ClassVar[str] = (
-        "Checks whether active IAM access keys were rotated within the "
-        "last 90 days."
+        "Checks whether active IAM access keys were rotated within the last 90 days."
     )
 
     remediation: ClassVar[str] = (

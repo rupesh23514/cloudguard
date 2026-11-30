@@ -34,9 +34,7 @@ class Rule(ABC):
         """Build a Finding pre-filled with this rule's metadata."""
         if remediation is None:
             remediation = (
-                "No action required."
-                if status == Status.PASS
-                else self.remediation
+                "No action required." if status == Status.PASS else self.remediation
             )
 
         return Finding(

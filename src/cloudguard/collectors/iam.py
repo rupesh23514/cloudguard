@@ -132,9 +132,7 @@ class IAMCollector(Collector):
                     {
                         "resource_type": "root_account",
                         "mfa_active": _parse_bool(row.get("mfa_active")),
-                        "access_keys_active": any(
-                            key["active"] for key in access_keys
-                        ),
+                        "access_keys_active": any(key["active"] for key in access_keys),
                         "password_last_used": _parse_date(
                             row.get("password_last_used")
                         ),

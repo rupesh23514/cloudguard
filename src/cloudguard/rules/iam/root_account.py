@@ -65,8 +65,7 @@ class RootAccountUsageRule(Rule):
             else:
                 status = Status.PASS
                 description = (
-                    "The root user has no active access keys and no recent "
-                    "sign-ins."
+                    "The root user has no active access keys and no recent sign-ins."
                 )
 
             findings.append(

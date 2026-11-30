@@ -1,4 +1,3 @@
-
 import pytest
 
 from cloudguard.models import Severity, Status
@@ -112,6 +111,7 @@ def test_empty_resources_returns_empty_findings():
     findings = rule.evaluate([], "us-east-1")
 
     assert findings == []
+
 
 def test_public_access_configuration_unavailable():
     rule = S3PublicAccessRule()

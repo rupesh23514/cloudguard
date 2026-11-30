@@ -94,7 +94,9 @@ def test_exclusion_with_reason_clears_gate(aws, tmp_path):
 
 def test_invalid_config_exits_2(aws, tmp_path):
     config = tmp_path / "bad.yaml"
-    config.write_text("exclude:\n  - rule: CG-S3-001\n    resource: x\n", encoding="utf-8")
+    config.write_text(
+        "exclude:\n  - rule: CG-S3-001\n    resource: x\n", encoding="utf-8"
+    )
 
     result = scan("--config", str(config))
 
@@ -117,8 +119,17 @@ def test_rules_list_shows_full_catalog():
 
     assert result.exit_code == 0
     for rule_id in (
-        "CG-S3-001", "CG-S3-002", "CG-S3-003", "CG-EC2-001", "CG-EC2-002",
-        "CG-IAM-001", "CG-IAM-002", "CG-IAM-003", "CG-IAM-004",
-        "CG-CT-001", "CG-RDS-001", "CG-COST-001",
+        "CG-S3-001",
+        "CG-S3-002",
+        "CG-S3-003",
+        "CG-EC2-001",
+        "CG-EC2-002",
+        "CG-IAM-001",
+        "CG-IAM-002",
+        "CG-IAM-003",
+        "CG-IAM-004",
+        "CG-CT-001",
+        "CG-RDS-001",
+        "CG-COST-001",
     ):
         assert rule_id in result.output

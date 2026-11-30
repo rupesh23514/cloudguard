@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 
 from cloudguard.models import Finding, ScanResult, Severity, Status
@@ -57,5 +56,7 @@ def test_render_html_escapes_untrusted_values():
 
     report = render_html(result)
 
-    assert "<script>" not in report
-    assert "&lt;script&gt;" in report
+    # The report ships its own filter script, so check the payload itself.
+    assert "<script>alert('test')</script>" not in report
+    assert "&lt;script&gt;alert(&#x27;test&#x27;)&lt;/script&gt;" in report
+    assert report.count("<script>") == 1

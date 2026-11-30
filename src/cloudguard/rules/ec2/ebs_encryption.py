@@ -1,4 +1,3 @@
-
 from typing import Any, ClassVar
 
 from cloudguard.models import Finding, Severity, Status
@@ -16,8 +15,7 @@ class EBSVolumeEncryptionRule(Rule):
     service: ClassVar[str] = "ec2"
 
     description: ClassVar[str] = (
-        "Checks whether Amazon EBS volumes have encryption enabled "
-        "at rest."
+        "Checks whether Amazon EBS volumes have encryption enabled at rest."
     )
 
     remediation: ClassVar[str] = (
@@ -26,9 +24,7 @@ class EBSVolumeEncryptionRule(Rule):
         "encrypted volume."
     )
 
-    compliance: ClassVar[list[str]] = [
-        "CIS AWS Foundations Benchmark 2.2.1"
-    ]
+    compliance: ClassVar[list[str]] = ["CIS AWS Foundations Benchmark 2.2.1"]
 
     def evaluate(
         self,
@@ -46,16 +42,12 @@ class EBSVolumeEncryptionRule(Rule):
             volume_id = resource.get("volume_id")
 
             if not isinstance(volume_id, str) or not volume_id:
-                raise ValueError(
-                    "EBS volume must have a valid volume_id"
-                )
+                raise ValueError("EBS volume must have a valid volume_id")
 
             encrypted = resource.get("encrypted")
 
             if not isinstance(encrypted, bool):
-                raise TypeError(
-                    f"Invalid encryption status for EBS volume {volume_id}"
-                )
+                raise TypeError(f"Invalid encryption status for EBS volume {volume_id}")
 
             if encrypted:
                 findings.append(
@@ -67,9 +59,7 @@ class EBSVolumeEncryptionRule(Rule):
                         service=self.service,
                         region=region,
                         resource_id=volume_id,
-                        description=(
-                            f"EBS volume {volume_id} has encryption enabled."
-                        ),
+                        description=(f"EBS volume {volume_id} has encryption enabled."),
                         remediation="No action required.",
                         compliance=self.compliance,
                     )
@@ -85,8 +75,7 @@ class EBSVolumeEncryptionRule(Rule):
                         region=region,
                         resource_id=volume_id,
                         description=(
-                            f"EBS volume {volume_id} does not have "
-                            "encryption enabled."
+                            f"EBS volume {volume_id} does not have encryption enabled."
                         ),
                         remediation=self.remediation,
                         compliance=self.compliance,

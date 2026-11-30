@@ -2,6 +2,8 @@
 # Precedence, highest first: CLI flags, CLOUDGUARD_* env vars, this file, defaults.
 
 # profile: dev
+
+# Regions to scan. Use [all] for every region enabled in the account.
 regions: [ap-south-1, us-east-1]
 
 # Lowest severity shown in reports: critical | high | medium | low | info
@@ -9,6 +11,9 @@ min_severity: medium
 
 # Exit with code 1 when a failed finding is at or above this severity.
 fail_on: high
+
+# Parallel collector threads (1-64).
+max_workers: 8
 
 rules:
   disabled: [CG-COST-001]
@@ -18,3 +23,9 @@ exclude:
   - rule: CG-S3-001
     resource: my-public-website-bucket
     reason: Static website, public by design
+
+# Used when --output is not passed. Console prints to stdout; json and html
+# are written to <directory>/cloudguard-report.<ext>.
+output:
+  formats: [console, html]
+  directory: ./reports

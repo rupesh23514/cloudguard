@@ -54,8 +54,7 @@ class IAMPasswordPolicyRule(Rule):
 
                 if length < self.MIN_LENGTH:
                     problems.append(
-                        f"minimum length is {length} "
-                        f"(required {self.MIN_LENGTH})"
+                        f"minimum length is {length} (required {self.MIN_LENGTH})"
                     )
                 if reuse < self.MIN_REUSE_PREVENTION:
                     problems.append(
@@ -65,7 +64,9 @@ class IAMPasswordPolicyRule(Rule):
 
             if problems:
                 status = Status.FAIL
-                description = "Password policy is too weak: " + "; ".join(problems) + "."
+                description = (
+                    "Password policy is too weak: " + "; ".join(problems) + "."
+                )
             else:
                 status = Status.PASS
                 description = "Password policy meets length and reuse requirements."

@@ -90,7 +90,9 @@ def make_trail(session, name, multi_region, start=True):
     bucket = f"{name}-logs"
     session.client("s3").create_bucket(Bucket=bucket)
     cloudtrail = session.client("cloudtrail")
-    cloudtrail.create_trail(Name=name, S3BucketName=bucket, IsMultiRegionTrail=multi_region)
+    cloudtrail.create_trail(
+        Name=name, S3BucketName=bucket, IsMultiRegionTrail=multi_region
+    )
     # Real AWS adds this selector by default; moto leaves it empty.
     cloudtrail.put_event_selectors(
         TrailName=name,

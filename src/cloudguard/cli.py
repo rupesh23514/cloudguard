@@ -1,4 +1,5 @@
-
+import os
+import sys
 from copy import copy
 from pathlib import Path
 
@@ -6,15 +7,20 @@ import boto3
 import typer
 from botocore.exceptions import BotoCoreError, ClientError
 
+from cloudguard import __version__
 from cloudguard.collectors import collectors_for
 from cloudguard.config import ConfigError, apply_exclusions, load_config
 from cloudguard.engine.orchestrator import ScanOrchestrator
-from cloudguard.models import Severity, Status
+from cloudguard.models import ScanResult, Severity, Status
 from cloudguard.reporters.console_reporter import render_console
 from cloudguard.reporters.html_reporter import render_html
 from cloudguard.reporters.json_reporter import render_json
 from cloudguard.rules import load_builtin_rules
+from cloudguard.rules.base import Rule
 from cloudguard.rules.registry import get_all_rules, get_rule
+from cloudguard.session import ScanSession, resolve_regions
+from cloudguard.utils.errors import describe_aws_error
+from cloudguard.utils.logging import configure_logging
 
 # --------------------------------------------------
 # APPLICATION
@@ -48,13 +54,13 @@ REGION_OPTION = typer.Option(
     None,
     "--region",
     "-r",
-    help="AWS region to scan. Can be specified multiple times.",
+    help="AWS region to scan. Repeat for several, or use 'all' for every enabled region.",
 )
 
 OUTPUT_OPTION = typer.Option(
-    "console",
+    None,
     "--output",
-    help="Report format: console, json, or html.",
+    help="Report format: console, json, or html. Default: console, or output.formats from the config.",
 )
 
 OUTPUT_FILE_OPTION = typer.Option(
@@ -93,6 +99,28 @@ CONFIG_OPTION = typer.Option(
     help="Path to a cloudguard.yaml config file (default: ./cloudguard.yaml).",
 )
 
+WORKERS_OPTION = typer.Option(
+    None,
+    "--workers",
+    min=1,
+    max=64,
+    help="Parallel collector threads. Default: 8.",
+)
+
+VERBOSE_OPTION = typer.Option(
+    False,
+    "--verbose",
+    "-v",
+    help="Show progress and per-rule timing on stderr.",
+)
+
+QUIET_OPTION = typer.Option(
+    False,
+    "--quiet",
+    "-q",
+    help="Only show errors on stderr.",
+)
+
 
 # --------------------------------------------------
 # SEVERITY PRIORITY
@@ -106,10 +134,15 @@ SEVERITY_ORDER = {
     Severity.INFO: 4,
 }
 
+OUTPUT_FORMATS = ("console", "json", "html")
+FILE_EXTENSIONS = {"json": "json", "html": "html"}
+RENDERERS = {"json": render_json, "html": render_html}
+
 
 # --------------------------------------------------
 # ROOT COMMAND
 # --------------------------------------------------
+
 
 @app.callback()
 def cli_callback():
@@ -120,16 +153,18 @@ def cli_callback():
 # VERSION COMMAND
 # --------------------------------------------------
 
+
 @app.command()
 def version():
     """Display CloudGuard version."""
 
-    typer.echo("CloudGuard version 0.1.0")
+    typer.echo(f"CloudGuard version {__version__}")
 
 
 # --------------------------------------------------
 # RULES LIST COMMAND
 # --------------------------------------------------
+
 
 @rules_app.command("list")
 def list_rules():
@@ -143,9 +178,7 @@ def list_rules():
         typer.echo("No security rules registered.")
         return
 
-    typer.echo(
-        f"{'RULE ID':<15} {'SEVERITY':<12} {'SERVICE':<10} TITLE"
-    )
+    typer.echo(f"{'RULE ID':<15} {'SEVERITY':<12} {'SERVICE':<12} TITLE")
     typer.echo("-" * 80)
 
     for rule in sorted(
@@ -155,7 +188,7 @@ def list_rules():
         typer.echo(
             f"{rule.rule_id:<15} "
             f"{rule.severity.value:<12} "
-            f"{rule.service:<10} "
+            f"{rule.service:<12} "
             f"{rule.title}"
         )
 
@@ -163,6 +196,7 @@ def list_rules():
 # --------------------------------------------------
 # RULES SHOW COMMAND
 # --------------------------------------------------
+
 
 @rules_app.command("show")
 def show_rule(rule_id: str):
@@ -178,7 +212,7 @@ def show_rule(rule_id: str):
             f"Rule not found: {rule_id}",
             err=True,
         )
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     typer.echo(f"Rule ID:     {rule.rule_id}")
     typer.echo(f"Title:       {rule.title}")
@@ -187,8 +221,98 @@ def show_rule(rule_id: str):
     typer.echo(f"Description: {rule.description}")
     typer.echo(f"Remediation: {rule.remediation}")
 
-    typer.echo(
-        f"Compliance:  {', '.join(rule.compliance) or 'Not mapped'}"
+    typer.echo(f"Compliance:  {', '.join(rule.compliance) or 'Not mapped'}")
+
+
+# --------------------------------------------------
+# SCAN HELPERS
+# --------------------------------------------------
+
+
+def _parse_severity(value: str | None, default: Severity, option: str) -> Severity:
+    if value is None:
+        return default
+
+    try:
+        return Severity(value.lower())
+
+    except ValueError:
+        raise typer.BadParameter(
+            f"{option} must be critical, high, medium, low, or info."
+        ) from None
+
+
+def _select_rules(
+    requested: list[str] | None,
+    disabled: list[str],
+) -> list[type[Rule]]:
+    """Pick rules from --rules, or all rules minus the disabled ones."""
+
+    load_builtin_rules()
+
+    available_rules = get_all_rules()
+    available_rule_ids = {rule.rule_id for rule in available_rules}
+
+    if requested:
+        unknown_rules = [
+            rule_id for rule_id in requested if rule_id not in available_rule_ids
+        ]
+
+        if unknown_rules:
+            raise typer.BadParameter(f"Unknown rule IDs: {', '.join(unknown_rules)}")
+
+        selected_rule_ids = set(requested)
+
+        return [rule for rule in available_rules if rule.rule_id in selected_rule_ids]
+
+    unknown_disabled = sorted(set(disabled) - available_rule_ids)
+
+    if unknown_disabled:
+        typer.echo(
+            "Invalid configuration: unknown rule IDs in "
+            f"rules.disabled: {', '.join(unknown_disabled)}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    return [rule for rule in available_rules if rule.rule_id not in set(disabled)]
+
+
+def _write_report(path: Path, report: str, label: str) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(report, encoding="utf-8")
+
+    except OSError as error:
+        typer.echo(
+            f"Could not save report: {error}",
+            err=True,
+        )
+        raise typer.Exit(code=2) from error
+
+    typer.echo(f"{label.upper()} report saved to: {path}")
+
+
+def _use_color() -> bool:
+    """Color only for an interactive terminal, and never with NO_COLOR set."""
+    return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
+def _stdout_is_utf8() -> bool:
+    encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
+    return encoding.replace("-", "").replace("_", "") in ("utf8", "utf8sig")
+
+
+def _summary_line(result: ScanResult, suppressed: int) -> str:
+    duration = result.duration_seconds
+    timing = f" in {duration:.1f}s" if duration is not None else ""
+    regions = ", ".join(result.regions) or "default"
+
+    return (
+        f"Scanned {regions} with {result.rules_run} rule(s){timing}: "
+        f"{result.passed_findings} passed, {result.failed_findings} failed, "
+        f"{result.error_findings + len(result.errors)} error(s), "
+        f"{suppressed} suppressed."
     )
 
 
@@ -196,21 +320,30 @@ def show_rule(rule_id: str):
 # SCAN COMMAND
 # --------------------------------------------------
 
+
 @app.command()
 def scan(
     profile: str | None = PROFILE_OPTION,
     regions: list[str] = REGION_OPTION,
-    output: str = OUTPUT_OPTION,
+    output: str | None = OUTPUT_OPTION,
     output_file: str | None = OUTPUT_FILE_OPTION,
-    severity: str = SEVERITY_OPTION,
-    fail_on: str = FAIL_ON_OPTION,
+    severity: str | None = SEVERITY_OPTION,
+    fail_on: str | None = FAIL_ON_OPTION,
     rules: list[str] = RULES_OPTION,
     config_file: Path | None = CONFIG_OPTION,
+    workers: int | None = WORKERS_OPTION,
+    verbose: bool = VERBOSE_OPTION,
+    quiet: bool = QUIET_OPTION,
 ):
     """Scan AWS resources for security misconfigurations."""
 
+    if verbose and quiet:
+        raise typer.BadParameter("--verbose and --quiet cannot be used together.")
+
+    configure_logging(verbose=verbose, quiet=quiet)
+
     # ----------------------------------------------
-    # 0. LOAD CONFIG (file + environment)
+    # 1. LOAD CONFIG (file + environment) AND MERGE CLI FLAGS
     # ----------------------------------------------
 
     try:
@@ -221,155 +354,62 @@ def scan(
         raise typer.Exit(code=2) from error
 
     profile = profile or config.profile
-    regions = regions or config.regions or None
+    requested_regions = regions or config.regions or None
+    minimum_severity = _parse_severity(severity, config.min_severity, "Severity")
+    fail_threshold = _parse_severity(fail_on, config.fail_on, "Fail-on")
+    max_workers = workers or config.max_workers
 
     # ----------------------------------------------
-    # 1. VALIDATE SEVERITY FILTER
+    # 2. VALIDATE OUTPUT FORMAT
     # ----------------------------------------------
 
-    if severity is None:
-        minimum_severity = config.min_severity
+    if output is not None and output not in OUTPUT_FORMATS:
+        raise typer.BadParameter("Output must be 'console', 'json', or 'html'.")
 
-    else:
-        try:
-            minimum_severity = Severity(severity.lower())
-
-        except ValueError:
-            raise typer.BadParameter(
-                "Severity must be critical, high, medium, low, or info."
-            )
-
-    # ----------------------------------------------
-    # 2. VALIDATE FAIL-ON THRESHOLD
-    # ----------------------------------------------
-
-    if fail_on is None:
-        fail_threshold = config.fail_on
-
-    else:
-        try:
-            fail_threshold = Severity(fail_on.lower())
-
-        except ValueError:
-            raise typer.BadParameter(
-                "Fail-on must be critical, high, medium, low, or info."
-            )
-
-    # ----------------------------------------------
-    # 3. VALIDATE OUTPUT FORMAT
-    # ----------------------------------------------
-
-    if output not in ("console", "json", "html"):
-        raise typer.BadParameter(
-            "Output must be 'console', 'json', or 'html'."
-        )
-
-    if output_file and output == "console":
+    if output_file and output in (None, "console"):
         raise typer.BadParameter(
             "--output-file requires --output json or --output html."
         )
 
-    # ----------------------------------------------
-    # 4. LOAD AND VALIDATE RULES
-    # ----------------------------------------------
-
-    load_builtin_rules()
-
-    available_rules = get_all_rules()
-
-    if rules:
-        available_rule_ids = {
-            rule.rule_id for rule in available_rules
-        }
-
-        unknown_rules = [
-            rule_id
-            for rule_id in rules
-            if rule_id not in available_rule_ids
-        ]
-
-        if unknown_rules:
-            raise typer.BadParameter(
-                f"Unknown rule IDs: {', '.join(unknown_rules)}"
-            )
-
-        selected_rule_ids = set(rules)
-
-        selected_rules = [
-            rule
-            for rule in available_rules
-            if rule.rule_id in selected_rule_ids
-        ]
-
+    if output is not None:
+        formats = [output]
     else:
-        available_rule_ids = {
-            rule.rule_id for rule in available_rules
-        }
-
-        unknown_disabled = sorted(
-            set(config.rules.disabled) - available_rule_ids
-        )
-
-        if unknown_disabled:
-            typer.echo(
-                "Invalid configuration: unknown rule IDs in "
-                f"rules.disabled: {', '.join(unknown_disabled)}",
-                err=True,
-            )
-            raise typer.Exit(code=2)
-
-        disabled = set(config.rules.disabled)
-
-        selected_rules = [
-            rule
-            for rule in available_rules
-            if rule.rule_id not in disabled
-        ]
+        formats = list(dict.fromkeys(config.output.formats))
 
     # ----------------------------------------------
-    # 5. INITIALIZE AWS SESSION
+    # 3. SELECT RULES
     # ----------------------------------------------
 
-    typer.echo("Starting CloudGuard scan...")
+    selected_rules = _select_rules(rules, config.rules.disabled)
+
+    # ----------------------------------------------
+    # 4. RUN THE SCAN
+    # ----------------------------------------------
+
+    if not quiet:
+        typer.echo("Starting CloudGuard scan...", err=True)
 
     try:
         if profile:
-            session = boto3.Session(profile_name=profile)
+            session = ScanSession(boto3.Session(profile_name=profile))
         else:
-            session = boto3.Session()
+            session = ScanSession(boto3.Session())
 
-        # ------------------------------------------
-        # 6. SELECT REQUIRED COLLECTORS
-        # ------------------------------------------
-
-        required_services = {
-            rule.service for rule in selected_rules
-        }
-
-        collectors = collectors_for(required_services)
-
-        # ------------------------------------------
-        # 7. INITIALIZE ORCHESTRATOR
-        # ------------------------------------------
+        scan_regions = resolve_regions(session, requested_regions)
 
         orchestrator = ScanOrchestrator(
             session=session,
-            collectors=collectors,
+            collectors=collectors_for({rule.service for rule in selected_rules}),
             # The orchestrator calls evaluate() on instances, not classes.
             rules=[rule_class() for rule_class in selected_rules],
+            max_workers=max_workers,
         )
 
-        # ------------------------------------------
-        # 8. EXECUTE SCAN
-        # ------------------------------------------
-
-        scan_result = orchestrator.run_scan(
-            regions=regions
-        )
+        scan_result = orchestrator.run_scan(regions=scan_regions)
 
     except (BotoCoreError, ClientError) as error:
         typer.echo(
-            f"AWS scan failed: {error}",
+            f"AWS scan failed: {describe_aws_error(error)}",
             err=True,
         )
         raise typer.Exit(code=3) from error
@@ -382,32 +422,7 @@ def scan(
         raise typer.Exit(code=2) from error
 
     # ----------------------------------------------
-    # 9. CHECK SCAN COMPLETENESS
-    # ----------------------------------------------
-
-    if scan_result.errors:
-        typer.echo(
-            f"SCAN INCOMPLETE: {len(scan_result.errors)} error(s) occurred.",
-            err=True,
-        )
-
-        for error in scan_result.errors:
-            typer.echo(f"  - {error}", err=True)
-
-        raise typer.Exit(code=3)
-
-    if any(
-        finding.status == Status.ERROR
-        for finding in scan_result.findings
-    ):
-        typer.echo(
-            "SCAN INCOMPLETE: One or more rules returned ERROR findings.",
-            err=True,
-        )
-        raise typer.Exit(code=3)
-
-    # ----------------------------------------------
-    # 10. APPLY EXCLUSIONS (accepted risks)
+    # 5. APPLY EXCLUSIONS (accepted risks)
     # ----------------------------------------------
 
     kept_findings, suppressed = apply_exclusions(
@@ -425,63 +440,72 @@ def scan(
     scan_result.findings = kept_findings
 
     # ----------------------------------------------
-    # 11. APPLY SEVERITY FILTER TO REPORT
+    # 6. APPLY SEVERITY FILTER TO REPORT
+    #    (the fail-on gate below still sees every finding)
     # ----------------------------------------------
 
-    filtered_findings = [
+    report_result = copy(scan_result)
+    report_result.findings = [
         finding
         for finding in scan_result.findings
-        if SEVERITY_ORDER[finding.severity]
-        <= SEVERITY_ORDER[minimum_severity]
+        if SEVERITY_ORDER[finding.severity] <= SEVERITY_ORDER[minimum_severity]
     ]
 
-    # Keep original findings for CI/CD evaluation.
-    filtered_result = copy(scan_result)
-    filtered_result.findings = filtered_findings
-
     # ----------------------------------------------
-    # 12. GENERATE REPORT
+    # 7. RENDER REPORTS (always, even if the scan was incomplete)
     # ----------------------------------------------
 
-    if output == "json":
-        report = render_json(filtered_result)
-
-    elif output == "html":
-        report = render_html(filtered_result)
-
-    else:
-        typer.echo(render_console(filtered_result))
-        report = None
-
-    # ----------------------------------------------
-    # 13. SAVE OR DISPLAY REPORT
-    # ----------------------------------------------
-
-    if report is not None:
-
-        if output_file:
-            try:
-                Path(output_file).write_text(
-                    report,
-                    encoding="utf-8",
+    for report_format in formats:
+        if report_format == "console":
+            typer.echo(
+                render_console(
+                    report_result,
+                    color=_use_color(),
+                    ascii_only=not _stdout_is_utf8(),
                 )
+            )
+            continue
 
-                typer.echo(
-                    f"{output.upper()} report saved to: {output_file}"
-                )
+        report = RENDERERS[report_format](report_result)
 
-            except OSError as error:
-                typer.echo(
-                    f"Could not save report: {error}",
-                    err=True,
-                )
-                raise typer.Exit(code=2) from error
-
+        if output is not None:
+            if output_file:
+                _write_report(Path(output_file), report, report_format)
+            else:
+                typer.echo(report)
         else:
-            typer.echo(report)
+            path = config.output.directory / (
+                f"cloudguard-report.{FILE_EXTENSIONS[report_format]}"
+            )
+            _write_report(path, report, report_format)
 
     # ----------------------------------------------
-    # 14. CI/CD FAIL-ON SECURITY GATE
+    # 8. SUMMARY AND COMPLETENESS
+    # ----------------------------------------------
+
+    if not quiet:
+        typer.echo(_summary_line(scan_result, len(suppressed)), err=True)
+
+    incomplete = bool(scan_result.errors) or scan_result.error_findings > 0
+
+    if scan_result.errors:
+        typer.echo(
+            f"SCAN INCOMPLETE: {len(scan_result.errors)} error(s) occurred.",
+            err=True,
+        )
+
+        for message in scan_result.errors:
+            typer.echo(f"  - {message}", err=True)
+
+    elif incomplete:
+        typer.echo(
+            "SCAN INCOMPLETE: One or more rules returned ERROR findings.",
+            err=True,
+        )
+
+    # ----------------------------------------------
+    # 9. CI/CD FAIL-ON SECURITY GATE
+    #    1 = blocking findings, 3 = incomplete scan, 0 = clean
     # ----------------------------------------------
 
     threshold_priority = SEVERITY_ORDER[fail_threshold]
@@ -491,8 +515,7 @@ def scan(
         for finding in scan_result.findings
         if (
             finding.status == Status.FAIL
-            and SEVERITY_ORDER[finding.severity]
-            <= threshold_priority
+            and SEVERITY_ORDER[finding.severity] <= threshold_priority
         )
     ]
 
@@ -506,16 +529,21 @@ def scan(
 
         raise typer.Exit(code=1)
 
+    if incomplete:
+        raise typer.Exit(code=3)
+
     typer.echo(
         f"Security gate PASSED: "
         f"No failed findings meet the "
-        f"--fail-on {fail_threshold.value} threshold."
+        f"--fail-on {fail_threshold.value} threshold.",
+        err=True,
     )
 
 
 # --------------------------------------------------
 # APPLICATION ENTRY POINT
 # --------------------------------------------------
+
 
 def main():
     app()

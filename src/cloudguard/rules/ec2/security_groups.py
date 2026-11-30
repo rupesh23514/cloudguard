@@ -1,4 +1,3 @@
-
 from typing import Any, ClassVar
 
 from cloudguard.models import Finding, Severity, Status
@@ -25,9 +24,7 @@ class EC2SecurityGroupRule(Rule):
         "network ranges. Avoid allowing access from 0.0.0.0/0 or ::/0."
     )
 
-    compliance: ClassVar[list[str]] = [
-        "CIS AWS Foundations Benchmark 5.2 (SSH)"
-    ]
+    compliance: ClassVar[list[str]] = ["CIS AWS Foundations Benchmark 5.2 (SSH)"]
 
     SENSITIVE_PORTS: ClassVar[dict[int, str]] = {
         22: "SSH",
@@ -53,29 +50,22 @@ class EC2SecurityGroupRule(Rule):
             group_id = resource.get("group_id")
 
             if not isinstance(group_id, str) or not group_id:
-                raise ValueError(
-                    "Security group must have a valid group_id"
-                )
+                raise ValueError("Security group must have a valid group_id")
 
             permissions = resource.get("ip_permissions")
 
             if not isinstance(permissions, list):
                 raise TypeError(
-                    f"Invalid inbound permissions for security group "
-                    f"{group_id}"
+                    f"Invalid inbound permissions for security group {group_id}"
                 )
 
             exposed_ports = set()
 
             for permission in permissions:
                 if not isinstance(permission, dict):
-                    raise TypeError(
-                        f"Invalid permission in security group {group_id}"
-                    )
+                    raise TypeError(f"Invalid permission in security group {group_id}")
 
-                exposed_ports.update(
-                    self._find_publicly_exposed_ports(permission)
-                )
+                exposed_ports.update(self._find_publicly_exposed_ports(permission))
 
             if not exposed_ports:
                 findings.append(
@@ -131,9 +121,7 @@ class EC2SecurityGroupRule(Rule):
         protocol = permission.get("IpProtocol")
 
         if not isinstance(protocol, str):
-            raise TypeError(
-                "Security group permission has invalid protocol"
-            )
+            raise TypeError("Security group permission has invalid protocol")
 
         if protocol == "-1":
             candidate_ports = set(self.SENSITIVE_PORTS)
@@ -152,9 +140,7 @@ class EC2SecurityGroupRule(Rule):
                 raise ValueError("Invalid security group port range")
 
             candidate_ports = {
-                port
-                for port in self.SENSITIVE_PORTS
-                if from_port <= port <= to_port
+                port for port in self.SENSITIVE_PORTS if from_port <= port <= to_port
             }
 
         else:
@@ -170,14 +156,12 @@ class EC2SecurityGroupRule(Rule):
             raise TypeError("Invalid IPv6 ranges in security group permission")
 
         public_access = any(
-            isinstance(entry, dict)
-            and entry.get("CidrIp") == self.PUBLIC_IPV4
+            isinstance(entry, dict) and entry.get("CidrIp") == self.PUBLIC_IPV4
             for entry in ipv4_ranges
         )
 
         public_access = public_access or any(
-            isinstance(entry, dict)
-            and entry.get("CidrIpv6") == self.PUBLIC_IPV6
+            isinstance(entry, dict) and entry.get("CidrIpv6") == self.PUBLIC_IPV6
             for entry in ipv6_ranges
         )
 

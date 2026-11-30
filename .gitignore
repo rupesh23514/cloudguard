@@ -9,3 +9,15 @@ reports/
 dist/
 build/
 *.egg-info/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+cloudguard.yaml
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/.terraform.lock.hcl
+infra/terraform/*.tfvars

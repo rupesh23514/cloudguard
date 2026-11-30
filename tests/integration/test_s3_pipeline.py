@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 
 import boto3
@@ -29,11 +28,7 @@ def test_complete_s3_scanning_pipeline():
         Bucket="company-encrypted",
         ServerSideEncryptionConfiguration={
             "Rules": [
-                {
-                    "ApplyServerSideEncryptionByDefault": {
-                        "SSEAlgorithm": "AES256"
-                    }
-                }
+                {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}
             ]
         },
     )
@@ -59,10 +54,7 @@ def test_complete_s3_scanning_pipeline():
         started_at=datetime.now(UTC),
         finished_at=datetime.now(UTC),
         findings=findings,
-        errors=[
-            error.message
-            for error in collection_result.errors
-        ],
+        errors=[error.message for error in collection_result.errors],
     )
 
     # 7. Verify the complete pipeline.
@@ -72,16 +64,9 @@ def test_complete_s3_scanning_pipeline():
     assert scan_result.errors == []
 
     findings_by_resource = {
-        finding.resource_id: finding.status
-        for finding in scan_result.findings
+        finding.resource_id: finding.status for finding in scan_result.findings
     }
 
-    assert (
-        findings_by_resource["company-encrypted"]
-        == Status.PASS
-    )
+    assert findings_by_resource["company-encrypted"] == Status.PASS
 
-    assert (
-        findings_by_resource["company-unencrypted"]
-        == Status.FAIL
-    )
+    assert findings_by_resource["company-unencrypted"] == Status.FAIL

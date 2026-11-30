@@ -1,4 +1,3 @@
-
 from cloudguard.models import Severity, Status
 from cloudguard.rules.registry import get_all_rules, get_rule
 from cloudguard.rules.s3.encryption import S3EncryptionRule
@@ -66,7 +65,6 @@ def test_rule_registration():
     assert S3EncryptionRule in get_all_rules()
 
 
-
 def test_encryption_unavailable():
     rule = S3EncryptionRule()
 
@@ -83,4 +81,3 @@ def test_encryption_unavailable():
     assert findings[0].status == Status.ERROR
     assert "Unable to determine encryption status" in findings[0].description
     assert "Verify AWS permissions" in findings[0].remediation
-

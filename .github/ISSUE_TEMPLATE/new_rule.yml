@@ -1,0 +1,41 @@
+name: New rule request
+description: Propose a new security check
+labels: [new-rule]
+body:
+  - type: input
+    id: service
+    attributes:
+      label: AWS service
+      placeholder: e.g. kms, lambda, eks
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: What should the rule detect?
+      description: The misconfiguration and why it matters.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options: [critical, high, medium, low, info]
+    validations:
+      required: true
+  - type: input
+    id: compliance
+    attributes:
+      label: Compliance reference
+      placeholder: e.g. CIS AWS Foundations Benchmark v3.0.0 3.6
+  - type: textarea
+    id: apis
+    attributes:
+      label: Read-only AWS APIs needed
+      placeholder: e.g. kms:ListKeys, kms:GetKeyRotationStatus
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this rule (see docs/adding-a-rule.md)

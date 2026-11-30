@@ -1,4 +1,3 @@
-
 import boto3
 import pytest
 from moto import mock_aws
@@ -134,21 +133,16 @@ def test_ec2_pipeline_detects_security_issues(moto_ec2_session):
 
     # Find the results for the resources created above.
     findings = {
-        (finding.rule_id, finding.resource_id): finding
-        for finding in result.findings
+        (finding.rule_id, finding.resource_id): finding for finding in result.findings
     }
 
     # ----------------------------------------------
     # SECURITY GROUP RULE ASSERTIONS
     # ----------------------------------------------
 
-    public_ssh_finding = findings[
-        ("CG-EC2-001", public_group_id)
-    ]
+    public_ssh_finding = findings[("CG-EC2-001", public_group_id)]
 
-    restricted_ssh_finding = findings[
-        ("CG-EC2-001", restricted_group_id)
-    ]
+    restricted_ssh_finding = findings[("CG-EC2-001", restricted_group_id)]
 
     assert public_ssh_finding.status == Status.FAIL
     assert restricted_ssh_finding.status == Status.PASS
@@ -157,13 +151,9 @@ def test_ec2_pipeline_detects_security_issues(moto_ec2_session):
     # EBS ENCRYPTION RULE ASSERTIONS
     # ----------------------------------------------
 
-    unencrypted_finding = findings[
-        ("CG-EC2-002", unencrypted_volume_id)
-    ]
+    unencrypted_finding = findings[("CG-EC2-002", unencrypted_volume_id)]
 
-    encrypted_finding = findings[
-        ("CG-EC2-002", encrypted_volume_id)
-    ]
+    encrypted_finding = findings[("CG-EC2-002", encrypted_volume_id)]
 
     assert unencrypted_finding.status == Status.FAIL
     assert encrypted_finding.status == Status.PASS

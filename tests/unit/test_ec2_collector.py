@@ -1,4 +1,3 @@
-
 from unittest.mock import Mock
 
 import boto3
@@ -44,10 +43,7 @@ def test_collect_default_security_group_only(collector, aws_session):
 
     # Moto automatically creates a default security group.
     assert len(security_groups) >= 1
-    assert all(
-        group["group_name"] == "default"
-        for group in security_groups
-    )
+    assert all(group["group_name"] == "default" for group in security_groups)
 
     assert volumes == []
     assert result.errors == []
@@ -91,11 +87,7 @@ def test_collect_security_groups(collector, aws_session):
 
     # Find the specific group created by this test.
     test_group = next(
-        (
-            group
-            for group in security_groups
-            if group["group_id"] == group_id
-        ),
+        (group for group in security_groups if group["group_id"] == group_id),
         None,
     )
 
@@ -167,10 +159,7 @@ def test_collect_multiple_resource_types(collector, aws_session):
 
     result = collector.collect(aws_session, "us-east-1")
 
-    resource_types = {
-        resource["resource_type"]
-        for resource in result.resources
-    }
+    resource_types = {resource["resource_type"] for resource in result.resources}
 
     assert "security_group" in resource_types
     assert "ebs_volume" in resource_types

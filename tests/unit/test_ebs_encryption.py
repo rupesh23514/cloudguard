@@ -1,4 +1,3 @@
-
 import pytest
 
 from cloudguard.models import Severity, Status
@@ -55,10 +54,7 @@ def test_multiple_volumes_are_evaluated(rule):
 
     assert len(findings) == 2
 
-    results = {
-        finding.resource_id: finding.status
-        for finding in findings
-    }
+    results = {finding.resource_id: finding.status for finding in findings}
 
     assert results["vol-encrypted"] == Status.PASS
     assert results["vol-unencrypted"] == Status.FAIL
@@ -122,6 +118,4 @@ def test_finding_contains_compliance_mapping(rule):
         "us-east-1",
     )
 
-    assert findings[0].compliance == [
-        "CIS AWS Foundations Benchmark 2.2.1"
-    ]
+    assert findings[0].compliance == ["CIS AWS Foundations Benchmark 2.2.1"]

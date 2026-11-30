@@ -44,8 +44,7 @@ class RDSPublicAccessRule(Rule):
             if not isinstance(public, bool):
                 status = Status.ERROR
                 description = (
-                    f"Unable to determine public accessibility for DB "
-                    f"instance {db_id}."
+                    f"Unable to determine public accessibility for DB instance {db_id}."
                 )
                 remediation = "Verify RDS permissions and retry."
             elif public:

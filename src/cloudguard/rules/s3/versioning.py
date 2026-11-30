@@ -1,4 +1,3 @@
-
 from typing import Any, ClassVar
 
 from cloudguard.models import Finding, Severity, Status
@@ -13,13 +12,9 @@ class S3VersioningRule(Rule):
     severity: ClassVar[Severity] = Severity.LOW
     service: ClassVar[str] = "s3"
 
-    description: ClassVar[str] = (
-        "Checks whether S3 bucket versioning is enabled."
-    )
+    description: ClassVar[str] = "Checks whether S3 bucket versioning is enabled."
 
-    remediation: ClassVar[str] = (
-        "Enable versioning for the S3 bucket."
-    )
+    remediation: ClassVar[str] = "Enable versioning for the S3 bucket."
 
     compliance: ClassVar[list[str]] = []
 
@@ -44,18 +39,13 @@ class S3VersioningRule(Rule):
             if versioning_error:
                 status = Status.ERROR
                 description = (
-                    f"Unable to determine versioning status "
-                    f"for bucket {bucket_name}."
+                    f"Unable to determine versioning status for bucket {bucket_name}."
                 )
-                remediation = (
-                    "Verify AWS permissions and retry the versioning check."
-                )
+                remediation = "Verify AWS permissions and retry the versioning check."
 
             elif versioning_status == "Enabled":
                 status = Status.PASS
-                description = (
-                    f"Bucket {bucket_name} has versioning enabled."
-                )
+                description = f"Bucket {bucket_name} has versioning enabled."
                 remediation = "No action required."
 
             elif versioning_status in (None, "Suspended"):
@@ -66,9 +56,7 @@ class S3VersioningRule(Rule):
                         f"Bucket {bucket_name} does not have versioning enabled."
                     )
                 else:
-                    description = (
-                        f"Versioning is suspended for bucket {bucket_name}."
-                    )
+                    description = f"Versioning is suspended for bucket {bucket_name}."
 
                 remediation = self.remediation
 

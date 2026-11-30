@@ -1,4 +1,3 @@
-
 from typing import Any, ClassVar
 
 from botocore.exceptions import ClientError
@@ -69,9 +68,7 @@ class S3Collector(Collector):
             block_public_access = None
 
             try:
-                response = s3.get_public_access_block(
-                    Bucket=bucket_name
-                )
+                response = s3.get_public_access_block(Bucket=bucket_name)
 
                 block_public_access = response.get(
                     "PublicAccessBlockConfiguration",
@@ -87,8 +84,7 @@ class S3Collector(Collector):
                     # No bucket-level configuration means all four
                     # protections are treated as disabled.
                     block_public_access = {
-                        setting: False
-                        for setting in self.BLOCK_PUBLIC_ACCESS_SETTINGS
+                        setting: False for setting in self.BLOCK_PUBLIC_ACCESS_SETTINGS
                     }
 
                 else:
@@ -109,9 +105,7 @@ class S3Collector(Collector):
             versioning_error = False
 
             try:
-                response = s3.get_bucket_versioning(
-                    Bucket=bucket_name
-                )
+                response = s3.get_bucket_versioning(Bucket=bucket_name)
 
                 # None means versioning has never been enabled
                 # when the API request succeeds.

@@ -31,13 +31,9 @@ class RDSCollector(Collector):
                     result.resources.append(
                         {
                             "resource_type": "db_instance",
-                            "db_instance_id": instance.get(
-                                "DBInstanceIdentifier"
-                            ),
+                            "db_instance_id": instance.get("DBInstanceIdentifier"),
                             "engine": instance.get("Engine"),
-                            "publicly_accessible": instance.get(
-                                "PubliclyAccessible"
-                            ),
+                            "publicly_accessible": instance.get("PubliclyAccessible"),
                         }
                     )
 

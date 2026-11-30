@@ -20,6 +20,7 @@ def test_orchestrator_rejects_empty_regions():
     ):
         orchestrator.run_scan(regions=[])
 
+
 @mock_aws
 def test_orchestrator_removes_duplicate_regions():
     from cloudguard.models import CollectionResult
@@ -62,6 +63,7 @@ def test_orchestrator_removes_duplicate_regions():
         "eu-west-1",
     ]
 
+
 @mock_aws
 def test_orchestrator_scans_multiple_regions_correctly():
     from cloudguard.models import CollectionResult
@@ -100,9 +102,7 @@ def test_orchestrator_scans_multiple_regions_correctly():
         rules=[],
     )
 
-    result = orchestrator.run_scan(
-        regions=["us-east-1", "ap-south-1", "eu-west-1"]
-    )
+    result = orchestrator.run_scan(regions=["us-east-1", "ap-south-1", "eu-west-1"])
 
     # Global collector must execute exactly once.
     assert global_calls == [None]
@@ -116,6 +116,7 @@ def test_orchestrator_scans_multiple_regions_correctly():
 
     assert result.finished_at is not None
     assert result.errors == []
+
 
 @mock_aws
 def test_orchestrator_evaluates_resources_despite_collection_errors():
@@ -177,6 +178,7 @@ def test_orchestrator_evaluates_resources_despite_collection_errors():
 
     assert result.finished_at is not None
 
+
 @mock_aws
 def test_orchestrator_continues_after_rule_failure():
     from cloudguard.models import CollectionResult
@@ -224,6 +226,7 @@ def test_orchestrator_continues_after_rule_failure():
     assert rule_execution["called"] is True
     assert result.finished_at is not None
 
+
 @mock_aws
 def test_orchestrator_continues_after_collector_failure():
     class FailingCollector:
@@ -250,10 +253,10 @@ def test_orchestrator_continues_after_collector_failure():
     assert result.finished_at is not None
     assert len(result.errors) == 1
     assert (
-        "Collector s3 failed in global: RuntimeError: Access denied"
-        in result.errors[0]
+        "Collector s3 failed in global: RuntimeError: Access denied" in result.errors[0]
     )
     assert result.findings == []
+
 
 @mock_aws
 def test_orchestrator_runs_complete_scan():
@@ -272,11 +275,7 @@ def test_orchestrator_runs_complete_scan():
         Bucket="scan-encrypted",
         ServerSideEncryptionConfiguration={
             "Rules": [
-                {
-                    "ApplyServerSideEncryptionByDefault": {
-                        "SSEAlgorithm": "AES256"
-                    }
-                }
+                {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}
             ]
         },
     )
@@ -296,9 +295,7 @@ def test_orchestrator_runs_complete_scan():
     assert result.errors == []
     assert result.finished_at is not None
 
-    assert {
-        finding.region for finding in result.findings
-    } == {"global"}
+    assert {finding.region for finding in result.findings} == {"global"}
 
 
 @mock_aws
@@ -336,5 +333,3 @@ def test_orchestrator_initialization():
     assert len(orchestrator.rules) == 1
     assert isinstance(orchestrator.collectors[0], S3Collector)
     assert isinstance(orchestrator.rules[0], S3EncryptionRule)
-
-   

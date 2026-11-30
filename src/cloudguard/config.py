@@ -10,6 +10,7 @@ import os
 from collections.abc import Mapping
 from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -51,6 +52,24 @@ class RulesConfig(BaseModel):
     disabled: list[str] = Field(default_factory=list)
 
 
+OutputFormat = Literal["console", "json", "html"]
+
+
+class OutputConfig(BaseModel):
+    """
+    Report formats used when --output is not given on the command line.
+    Console output goes to stdout; other formats are written to directory.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    formats: list[OutputFormat] = Field(
+        default_factory=lambda: list[OutputFormat](["console"]),
+        min_length=1,
+    )
+    directory: Path = Path("reports")
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -58,8 +77,10 @@ class Config(BaseModel):
     regions: list[str] = Field(default_factory=list)
     min_severity: Severity = Severity.INFO
     fail_on: Severity = Severity.HIGH
+    max_workers: int = Field(default=8, ge=1, le=64)
     rules: RulesConfig = Field(default_factory=RulesConfig)
     exclude: list[Exclusion] = Field(default_factory=list)
+    output: OutputConfig = Field(default_factory=OutputConfig)
 
 
 def _read_file(path: Path) -> dict:

@@ -1,4 +1,3 @@
-
 from cloudguard.rules.base import Rule
 
 RULE_REGISTRY: dict[str, type[Rule]] = {}

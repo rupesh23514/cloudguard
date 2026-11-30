@@ -21,7 +21,9 @@ def trail(name="main", multi=True, logging=True, mgmt=True):
 
 
 def account(trails, complete=True):
-    return [{"resource_type": "cloudtrail_account", "trails": trails, "complete": complete}]
+    return [
+        {"resource_type": "cloudtrail_account", "trails": trails, "complete": complete}
+    ]
 
 
 def test_compliant_trail_passes():
@@ -77,12 +79,20 @@ def test_management_event_selector_parsing():
         {"EventSelectors": [{"ReadWriteType": "All", "IncludeManagementEvents": True}]}
     )
     assert not _has_all_management_events(
-        {"EventSelectors": [{"ReadWriteType": "WriteOnly", "IncludeManagementEvents": True}]}
+        {
+            "EventSelectors": [
+                {"ReadWriteType": "WriteOnly", "IncludeManagementEvents": True}
+            ]
+        }
     )
     assert _has_all_management_events(
         {
             "AdvancedEventSelectors": [
-                {"FieldSelectors": [{"Field": "eventCategory", "Equals": ["Management"]}]}
+                {
+                    "FieldSelectors": [
+                        {"Field": "eventCategory", "Equals": ["Management"]}
+                    ]
+                }
             ]
         }
     )
@@ -124,11 +134,17 @@ def test_public_rds_fails():
 
 
 def test_private_rds_passes():
-    assert RDSPublicAccessRule().evaluate([db(False)], "ap-south-1")[0].status == Status.PASS
+    assert (
+        RDSPublicAccessRule().evaluate([db(False)], "ap-south-1")[0].status
+        == Status.PASS
+    )
 
 
 def test_unknown_rds_exposure_is_error():
-    assert RDSPublicAccessRule().evaluate([db(None)], "ap-south-1")[0].status == Status.ERROR
+    assert (
+        RDSPublicAccessRule().evaluate([db(None)], "ap-south-1")[0].status
+        == Status.ERROR
+    )
 
 
 # --------------------------------------------------
