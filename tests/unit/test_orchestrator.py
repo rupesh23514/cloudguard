@@ -1,3 +1,5 @@
+from collections import Counter
+
 import boto3
 import pytest
 from moto import mock_aws
@@ -47,7 +49,7 @@ def test_orchestrator_removes_duplicate_regions():
         rules=[],
     )
 
-    orchestrator.run_scan(
+    result = orchestrator.run_scan(
         regions=[
             "us-east-1",
             "ap-south-1",
@@ -57,11 +59,18 @@ def test_orchestrator_removes_duplicate_regions():
         ]
     )
 
-    assert regional_calls == [
-        "us-east-1",
-        "ap-south-1",
-        "eu-west-1",
-    ]
+    # Collectors run concurrently, so call order is not guaranteed.
+    # Each unique region must be collected exactly once.
+    assert Counter(regional_calls) == Counter(
+        {
+            "us-east-1": 1,
+            "ap-south-1": 1,
+            "eu-west-1": 1,
+        }
+    )
+
+    # The de-duplicated region list itself keeps first-seen order.
+    assert result.regions == ["us-east-1", "ap-south-1", "eu-west-1"]
 
 
 @mock_aws
@@ -108,11 +117,14 @@ def test_orchestrator_scans_multiple_regions_correctly():
     assert global_calls == [None]
 
     # Regional collector must execute once per requested region.
-    assert regional_calls == [
-        "us-east-1",
-        "ap-south-1",
-        "eu-west-1",
-    ]
+    # Collectors run concurrently, so compare counts, not call order.
+    assert Counter(regional_calls) == Counter(
+        {
+            "us-east-1": 1,
+            "ap-south-1": 1,
+            "eu-west-1": 1,
+        }
+    )
 
     assert result.finished_at is not None
     assert result.errors == []
