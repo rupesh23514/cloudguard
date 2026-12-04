@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build stage: produce a wheel -----------------------------------------
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 
 WORKDIR /src
 RUN pip install --no-cache-dir build==1.2.2
@@ -11,7 +11,7 @@ COPY src ./src
 RUN python -m build --wheel --outdir /dist
 
 # ---- runtime stage: wheel only, non-root -----------------------------------
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 LABEL org.opencontainers.image.title="CloudGuard" \
       org.opencontainers.image.description="Read-only AWS security misconfiguration scanner" \
